@@ -14,7 +14,27 @@ service cloud.firestore {
     // Điểm XP/xu và phần thưởng: chỉ quản lý được ghi.
     match /ledger/{id}  { allow read: if signedIn(); allow write: if isAdmin(); }
     match /rewards/{id} { allow read: if signedIn(); allow write: if isAdmin(); }
-    match /sales/{id}   { allow read: if signedIn(); allow write: if isAdmin(); }
+    // Doanh số: ai cũng tự ghi (đứng tên mình); người ghi hoặc quản lý được xoá, chỉ quản lý sửa.
+    match /sales/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.recordedBy == request.auth.uid;
+      allow update: if isAdmin();
+      allow delete: if isAdmin() || (signedIn() && resource.data.recordedBy == request.auth.uid);
+    }
+    // Chấm công: mỗi người tự vào/ra ca của mình; quản lý sửa hoặc xoá.
+    match /shifts/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid);
+      allow delete: if isAdmin();
+    }
+    // Bảng tin: ai cũng gửi (đứng tên mình); người nhận chỉ được đánh dấu đã xem.
+    match /posts/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.by == request.auth.uid;
+      allow update: if signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy']);
+      allow delete: if isAdmin() || (signedIn() && resource.data.by == request.auth.uid);
+    }
     // Mỗi người tự tạo hồ sơ của mình; quản lý đổi đội cho mọi người.
     match /players/{uid} {
       allow read: if signedIn();
